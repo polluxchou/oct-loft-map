@@ -4732,7 +4732,57 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
     panel.style.display = "block";
     panel.scrollTop = 0; pc.scrollTop = 0; if (typeof sheetBody !== "undefined") sheetBody.scrollTop = 0;
     pc.querySelector(`[data-evd="${evD}"]`)?.focus({ preventScroll: true });
+    focusC2();
   }
+  // 打开日历时镜头给 C2 特写（pollux 2026-11-28：「由于只有 C2 办活动，界面变成 C2 建筑的特写」）
+  // 特写时可以拖拽 / 手势转动视角，但 C2 始终是主画面（pollux：「也允许鼠标或者手势拖拽转动视角，但是始终以这个 C2 为主画面信息」）：
+  // - 绕 C2 中心转：controls.target 钉在 C2 中心，关掉平移（键盘方向键平移也被拉回）；缩放照常，朝 C2 推拉
+  // - 日历卡挡住一侧，所以用 camera.setViewOffset 把投影中心移到可用画面（safeRect）中心，转到哪个角度 C2 都在卡片外的画面正中
+  // - 等距 / 俯视下打开：切到同方向的透视（等距锁定不能转）；关日历时投影偏移渐回 0，镜头留在原地（同楼栋卡）
+  const C2B = D.buildings.find((b) => b.loft && b.name === "C2");
+  const C2PTS = (C2B ? C2B.ring : D.navTarget.ring).flatMap(([x, z]) => [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, C2B ? C2B.h : 12, z)]);
+  const C2C = (() => { const r = C2B ? C2B.ring : D.navTarget.ring; return new THREE.Vector3(r.reduce((s, p) => s + p[0], 0) / r.length, 0, r.reduce((s, p) => s + p[1], 0) / r.length); })();
+  let orbit = false, panSaved = true, offNow = [0, 0], offAnim = 0;
+  const offFor = () => { const R = safeRect(); return [innerWidth / 2 - (R.left + R.right) / 2, innerHeight / 2 - (R.top + R.bottom) / 2]; };
+  function setOff([x, y]) {
+    offNow = [x, y];
+    if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) camera.clearViewOffset(); else camera.setViewOffset(innerWidth, innerHeight, x, y, innerWidth, innerHeight);
+  }
+  function animOff(to, ms) {   // 投影偏移和 goTo 同步缓动，画面不跳
+    cancelAnimationFrame(offAnim); const from = offNow.slice(), t0 = performance.now();
+    const step = (now) => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); setOff([from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e]); if (k < 1) offAnim = requestAnimationFrame(step); };
+    offAnim = requestAnimationFrame(step);
+  }
+  function focusC2() {
+    requestAnimationFrame(() => {   // 等面板 / 手机底部面板定好高度再算可用画面
+      const rect = safeRect(), fov = isoLocked ? 30 : baseFov, dir = isoLocked ? lockDir().clone() : curDir();
+      const pad = Math.max(48, Math.min(rect.right - rect.left, rect.bottom - rect.top) * 0.22);   // 按可用画面大小留边：桌面不贴满（留出「C2 主会场」标签和周边几栋），手机至少 48
+      const d = distOf(frame(C2PTS, dir, fov, { rect, pad }));
+      if (!orbit) { panSaved = controls.enablePan; orbit = true; }
+      controls.enablePan = false;
+      goTo({ pos: C2C.clone().addScaledVector(dir, d).toArray(), target: C2C.toArray(), fov, iso: false }, 800);
+      animOff(offFor(), 800);
+      if (typeof renderViews === "function") renderViews();   // 视角按钮回到「自由」
+    });
+  }
+  function exitOrbit() {
+    if (!orbit) return;
+    orbit = false; controls.enablePan = panSaved;
+    // 撤掉投影偏移时把相机和目标点一起平移同样的画面距离，画面不动、之后照常平移
+    const [x, y] = offNow, d = camera.position.distanceTo(controls.target), wpp = 2 * d * Math.tan(camera.fov * Math.PI / 360) / innerHeight;
+    const fwd = controls.target.clone().sub(camera.position).normalize(), right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize(), up = new THREE.Vector3().crossVectors(right, fwd);
+    const shift = right.multiplyScalar(x * wpp).addScaledVector(up, -y * wpp);
+    cancelAnimationFrame(offAnim); setOff([0, 0]);
+    camera.position.add(shift); controls.target.add(shift);
+  }
+  // 钉住 C2：每帧把目标点拉回 C2 中心（相机跟着平移，角度和距离不变）；过渡动画期间不钉，免得第一帧就跳
+  const guardEv = cameraGuard;
+  cameraGuard = function () {
+    const r = guardEv.apply(this, arguments);
+    if (orbit && !tween) { const t = controls.target, dx = C2C.x - t.x, dz = C2C.z - t.z; if (dx || dz) { t.x += dx; t.z += dz; camera.position.x += dx; camera.position.z += dz; } }
+    return r;
+  };
+  addEventListener("resize", () => { if (orbit) { cancelAnimationFrame(offAnim); requestAnimationFrame(() => setOff(offFor())); } else if (offNow[0] || offNow[1]) setOff([0, 0]); });
   // 入口：桌面放在顶栏「从机场 / 车站 / 口岸怎么来」旁边；手机放第二层图标条最右 + 展开面板里一节
   const CAL_IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.2h2M11 17.2h2"/></svg>';
   const openH = Object.assign(document.createElement("button"), { type: "button", className: "tr-open ev-open", onclick: evOpen });
@@ -4745,7 +4795,7 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
   hb.innerHTML = CAL_IC; hb.setAttribute("aria-pressed", "false");
   document.getElementById("hbar").appendChild(hb);
   const label = () => { openH.textContent = openM.textContent = t("evOpen") + " ›"; h3M.textContent = t("evOpen"); hb.setAttribute("aria-label", t("evOpen")); hb.title = t("evOpen"); };
-  function sync() { hb.setAttribute("aria-pressed", String(evOn)); }
+  function sync() { hb.setAttribute("aria-pressed", String(evOn)); if (!evOn) requestAnimationFrame(() => { if (!evOn) exitOrbit(); }); }   // 等一帧：切语言时卡片会先被清空再重画，不算关闭
   label();
   if (MOBILE) setLevel(level);
   // 别的内容替换了卡片或卡片关掉，日历视图就算关闭

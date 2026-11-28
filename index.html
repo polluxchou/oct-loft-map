@@ -4736,13 +4736,37 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
   }
   // 打开日历时镜头给 C2 特写（pollux 2026-11-28：「由于只有 C2 办活动，界面变成 C2 建筑的特写」）
   // 特写时可以拖拽 / 手势转动视角，但 C2 始终是主画面（pollux：「也允许鼠标或者手势拖拽转动视角，但是始终以这个 C2 为主画面信息」）：
-  // - 绕 C2 中心转：controls.target 钉在 C2 中心，关掉平移（键盘方向键平移也被拉回）；缩放照常，朝 C2 推拉
+  // - 绕 C2 中心转：controls.target 钉在 C2 中心，关掉平移（键盘方向键平移也被拉回）；1x / 2x / 3x 档位照常，以 C2 为中心
   // - 日历卡挡住一侧，所以用 camera.setViewOffset 把投影中心移到可用画面（safeRect）中心，转到哪个角度 C2 都在卡片外的画面正中
   // - 等距 / 俯视下打开：切到同方向的透视（等距锁定不能转）；关日历时投影偏移渐回 0，镜头留在原地（同楼栋卡）
   const C2B = D.buildings.find((b) => b.loft && b.name === "C2");
   const C2PTS = (C2B ? C2B.ring : D.navTarget.ring).flatMap(([x, z]) => [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, C2B ? C2B.h : 12, z)]);
   const C2C = (() => { const r = C2B ? C2B.ring : D.navTarget.ring; return new THREE.Vector3(r.reduce((s, p) => s + p[0], 0) / r.length, 0, r.reduce((s, p) => s + p[1], 0) / r.length); })();
-  let orbit = false, panSaved = true, offNow = [0, 0], offAnim = 0;
+  let orbit = false, panSaved = true, offNow = [0, 0], offAnim = 0, entering = 0;
+  // 日历视角里画面上只留 C2 一个编号（pollux 2026-11-29：「画面上的 OCT 有编号建筑，只单纯的展示 C2」；候选 B：编号藏起、楼也淡化）：别的编号标签临时换到一个不存在的图层，关日历时换回
+  const HIDE = labels.filter((L) => L.layer === "fixed" && L.b && L.b.name !== "C2");
+  // 别的编号楼也淡成近乎透明（pollux 先选 A、随即改选 B）：挤出体量换成淡色半透明材质、描边藏起；OCAT 两栋（B10、F2）的构件模型同样处理，C2 主会场模型不动
+  const ghostMat = new THREE.MeshLambertMaterial({ color: 0xe9e3dd, transparent: true, opacity: 0.35, depthWrite: false });
+  let FADE = null;
+  const fadeList = () => {
+    if (FADE) return FADE;
+    FADE = pickables.filter((o) => o.userData.kind === "building" && o.userData.b?.loft && o.userData.b.name !== "C2" && !o.userData.proxy);
+    const box = new THREE.Box3();
+    for (const g of layer("fixed").children) {   // 构件模型是挂在 fixed 图层下的 Group；包住 C2 中心的那个是 C2 主会场，跳过
+      if (!g.isGroup) continue;
+      box.setFromObject(g); if (box.isEmpty() || (C2C.x >= box.min.x && C2C.x <= box.max.x && C2C.z >= box.min.z && C2C.z <= box.max.z)) continue;
+      g.traverse((o) => { if (o.isMesh || o.isLine) FADE.push(o); });
+    }
+    return FADE;
+  };
+  function onlyC2(on) {
+    for (const L of HIDE) { if (on) { if (L.layer !== "evHide") { L._lay = L.layer; L.layer = "evHide"; } } else if (L.layer === "evHide") L.layer = L._lay; }
+    for (const m of fadeList()) {
+      if (on && !m._evOn) { m._evOn = true; if (m.isLine) { m._evVis = m.visible; m.visible = false; } else { m._evMat = m.material; m.material = ghostMat; m._evSh = m.castShadow; m.castShadow = false; } if (m.userData?.edges) { m.userData.edges._evVis = m.userData.edges.visible; m.userData.edges.visible = false; } }
+      // 还原时只换回仍是淡化材质的：日历开着时点了别的楼，它已被选中高亮换掉，不覆盖
+      else if (!on && m._evOn) { m._evOn = false; if (m.isLine) m.visible = m._evVis; else { if (m.material === ghostMat) m.material = m._evMat; m.castShadow = m._evSh; } if (m.userData?.edges) m.userData.edges.visible = m.userData.edges._evVis; }
+    }
+  }
   const offFor = () => { const R = safeRect(); return [innerWidth / 2 - (R.left + R.right) / 2, innerHeight / 2 - (R.top + R.bottom) / 2]; };
   function setOff([x, y]) {
     offNow = [x, y];
@@ -4759,7 +4783,8 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
       const pad = Math.max(48, Math.min(rect.right - rect.left, rect.bottom - rect.top) * 0.22);   // 按可用画面大小留边：桌面不贴满（留出「C2 主会场」标签和周边几栋），手机至少 48
       const d = distOf(frame(C2PTS, dir, fov, { rect, pad }));
       if (!orbit) { panSaved = controls.enablePan; orbit = true; }
-      controls.enablePan = false;
+      controls.enablePan = false; onlyC2(true);
+      clearTimeout(entering); entering = setTimeout(() => (entering = 0), 850);   // 进场这一段不钉，免得第一帧跳到 C2
       goTo({ pos: C2C.clone().addScaledVector(dir, d).toArray(), target: C2C.toArray(), fov, iso: false }, 800);
       animOff(offFor(), 800);
       if (typeof renderViews === "function") renderViews();   // 视角按钮回到「自由」
@@ -4767,7 +4792,7 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
   }
   function exitOrbit() {
     if (!orbit) return;
-    orbit = false; controls.enablePan = panSaved;
+    orbit = false; controls.enablePan = panSaved; onlyC2(false); clearTimeout(entering); entering = 0;
     // 撤掉投影偏移时把相机和目标点一起平移同样的画面距离，画面不动、之后照常平移
     const [x, y] = offNow, d = camera.position.distanceTo(controls.target), wpp = 2 * d * Math.tan(camera.fov * Math.PI / 360) / innerHeight;
     const fwd = controls.target.clone().sub(camera.position).normalize(), right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize(), up = new THREE.Vector3().crossVectors(right, fwd);
@@ -4775,11 +4800,13 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
     cancelAnimationFrame(offAnim); setOff([0, 0]);
     camera.position.add(shift); controls.target.add(shift);
   }
-  // 钉住 C2：每帧把目标点拉回 C2 中心（相机跟着平移，角度和距离不变）；过渡动画期间不钉，免得第一帧就跳
+  // 钉住 C2：每帧把目标点拉回 C2 中心（相机跟着平移，角度和距离不变）
+  // 日历开着时「等距 / 俯视 / 自由 / 存的视角」和 1x / 2x / 3x 也都以 C2 为中心（pollux 2026-11-29：「多视角和 1x 2x 3x 放大，和活动日历视角有冲突」）：
+  // 它们的过渡动画照常算方向和远近，每帧把中心拉回 C2，所以只换角度和远近、不飞去别处再弹回；只有打开日历那段进场动画不钉
   const guardEv = cameraGuard;
   cameraGuard = function () {
     const r = guardEv.apply(this, arguments);
-    if (orbit && !tween) { const t = controls.target, dx = C2C.x - t.x, dz = C2C.z - t.z; if (dx || dz) { t.x += dx; t.z += dz; camera.position.x += dx; camera.position.z += dz; } }
+    if (orbit && !entering) { const t = controls.target, dx = C2C.x - t.x, dz = C2C.z - t.z; if (dx || dz) { t.x += dx; t.z += dz; camera.position.x += dx; camera.position.z += dz; } }
     return r;
   };
   addEventListener("resize", () => { if (orbit) { cancelAnimationFrame(offAnim); requestAnimationFrame(() => setOff(offFor())); } else if (offNow[0] || offNow[1]) setOff([0, 0]); });

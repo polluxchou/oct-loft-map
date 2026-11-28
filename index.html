@@ -3616,6 +3616,10 @@ window.__ready = true;
   // ---------- 入口 ----------
   const entry = document.createElement("button"); entry.type = "button"; entry.className = "sp-pk";
   document.body.appendChild(entry);
+  // 入口开关（pollux 2026-11-28：先隐藏赞助商模式的入口）：默认不显示；网址加 ?gift=1 可以打开测试。要正式上线把 SP_ENTRY 改成 true
+  const SP_ENTRY = false;
+  const entryOn = SP_ENTRY || new URLSearchParams(location.search).has("gift");
+  if (!entryOn) { entry.hidden = true; entry.style.display = "none"; }
   function updateEntry() {
     const n = SPS.length, m = st.mine.length;
     entry.innerHTML = `<span class="cd"></span><span class="cd"></span><span class="cd"></span><span class="bag">${t("spPocket")}<small>${t("spBag", n, m)}</small></span>`;

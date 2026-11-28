@@ -5296,6 +5296,16 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
   #pc .alv .ds { display:block; font-size:13px; color:var(--muted); line-height:1.45; margin-top:2px; }
   #pc .alv .go { font-size:13px; white-space:nowrap; text-decoration:underline; text-decoration-color:var(--segline); text-underline-offset:3px; }
   #pc .alv .note { margin:12px 0 0; font-size:12px; color:var(--muted); line-height:1.5; }
+  /* 相册卡打开时底部同日历：桌面 / 平板把视角、缩放工具条换成 muShenzhen 官网链接（复用 events.js 的 #evSite）；手机放在卡片标题下（pollux 2026-11-29「活动相册的底部应该也是 mushenzhen.xyz 的那个官网」） */
+  #pc .alv .alsite-m { display:inline-flex; align-items:center; min-height:44px; margin:-6px 0 2px; font-size:14px; color:var(--ink); text-decoration:underline; text-decoration-color:var(--segline); text-underline-offset:3px; }
+  @media (min-width: 641px) {
+    body.almode #bbar { display:none !important; }
+    body.almode #evSite { display:flex; align-items:center; gap:8px; position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:3; min-height:48px; padding:0 18px; background:var(--surface); border:1px solid var(--line); border-radius:10px; color:var(--ink); font-size:15px; font-weight:650; text-decoration:none; white-space:nowrap; }
+    body.almode #evSite small { font-size:13px; font-weight:400; color:var(--muted); }
+    body.almode #evSite:hover { background:#faf9f7; }
+    #pc .alv .alsite-m { display:none; }
+  }
+  @media (min-width: 900px) { body.almode #evSite { bottom:36px; } }
   #hbar .alb { order:3; flex:none; width:44px; height:44px; border:none; background:none; border-radius:7px; display:grid; place-items:center; color:var(--ink); padding:0; cursor:pointer; }
   #hbar .alb[aria-pressed="true"] { background:var(--accent); }
   #hbar .alb:focus-visible { outline:2px solid var(--brand); outline-offset:1px; }
@@ -5308,7 +5318,7 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
   const STAR_IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8Z"/></svg>';
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   let alOn = false;
-  const alHtml = () => `<div class="alv"><div class="eyebrow">${esc(t("alEyebrow"))}</div><h2>${esc(t("alT"))}</h2><p class="lead">${esc(t("alLead"))}</p><ul>${ALBUMS.map((a) =>
+  const alHtml = () => `<div class="alv"><div class="eyebrow">${esc(t("alEyebrow"))}</div><h2>${esc(t("alT"))}</h2><a class="alsite-m" href="https://mushenzhen.xyz/" target="_blank" rel="noopener noreferrer">${esc(t("evSite"))} · mushenzhen.xyz ↗</a><p class="lead">${esc(t("alLead"))}</p><ul>${ALBUMS.map((a) =>
     `<li class="${a.k}"><a class="alr" href="${esc(a.url)}" target="_blank" rel="noopener"><span class="ic">${a.k === "key" ? STAR_IC : CAM_IC(22)}</span><span><span class="tt">${esc(t("alNames")[a.k])}</span><span class="ds">${esc(t("alDesc")[a.k])}</span></span><span class="go">${esc(t("alGo"))}</span></a></li>`).join("")}</ul><p class="note">${esc(t("alFoot"))}</p></div>`;
   function alRender() { pc.innerHTML = alHtml(); alOn = true; sync(); }
   function alOpen() {
@@ -5329,7 +5339,7 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
   hb.innerHTML = CAM_IC(22); hb.setAttribute("aria-pressed", "false");
   document.getElementById("hbar").appendChild(hb);   // 手机第二层：日历图标右边
   const label = () => { openH.textContent = openM.textContent = t("alOpen") + " ›"; h3M.textContent = t("alOpen"); hb.setAttribute("aria-label", t("alOpen")); hb.title = t("alOpen"); };
-  function sync() { hb.setAttribute("aria-pressed", String(alOn)); }
+  function sync() { hb.setAttribute("aria-pressed", String(alOn)); document.body.classList.toggle("almode", alOn); }
   label();
   new MutationObserver(() => { if (alOn && (panel.style.display !== "block" || !pc.querySelector(".alv"))) { alOn = false; sync(); } }).observe(pc, { childList: true });
   new MutationObserver(() => { if (alOn && panel.style.display !== "block") { alOn = false; sync(); } }).observe(panel, { attributes: true, attributeFilter: ["style"] });

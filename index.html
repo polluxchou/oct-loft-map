@@ -5261,6 +5261,84 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
   };
 }
 
+// ---------- 活动相册（pollux 2026-11-29：「给活动的相关相册增加一个入口」） ----------
+// 两个喔图（alltuu）云相册，主办每日同步照片和视频：日常相册 + 重点日相册（开幕式、ClawCon、闭幕式等，专业摄影摄像）
+// 入口照 events.js：桌面顶栏「活动日历 ›」旁边一个文字链接；手机第二层图标条一个相机图标 + 展开面板里一节
+// 点开 = 一张卡片，两行整行是链接，新分页打开相册；不内嵌（喔图页面不让 iframe，也省流量）
+{
+  const ALBUMS = [
+    { k: "daily", url: "https://m.alltuu.com/album/2aab35ccae81683ab2dc1d80334f55bf/?from=link&menu=live" },
+    { k: "key", url: "https://m.alltuu.com/album/57eca55a70bff4607ad568e2c5f71f8a/?from=qrCode&menu=live" },
+  ];
+  Object.assign(I18N.zh, {
+    alOpen: "活动相册", alEyebrow: "muShenzhen · 喔图云相册", alT: "活动相册",
+    alLead: "主办每天把现场照片和视频同步到下面两个相册，点开就能看、能下载。",
+    alNames: { daily: "日常相册", key: "重点日相册" },
+    alDesc: { daily: "每天的活动现场", key: "开幕式、ClawCon、闭幕式等重点日 · 专业摄影摄像" },
+    alGo: "打开 ↗", alFoot: "相册在喔图（alltuu.com），新分页打开。",
+  });
+  Object.assign(I18N.en, {
+    alOpen: "Photo albums", alEyebrow: "muShenzhen · alltuu albums", alT: "Photo albums",
+    alLead: "The organisers sync photos and videos from the venue to these two albums every day — browse or download.",
+    alNames: { daily: "Daily album", key: "Highlight days" },
+    alDesc: { daily: "Everyday moments at the venue", key: "Opening, ClawCon, closing and other key days · professional photo & video" },
+    alGo: "Open ↗", alFoot: "Albums are hosted on alltuu.com and open in a new tab.",
+  });
+  document.head.append(Object.assign(document.createElement("style"), { textContent: `
+  #pc .alv .lead { margin:2px 0 10px; font-size:14px; line-height:1.55; color:var(--ink); }
+  #pc .alv ul { list-style:none; margin:0; padding:0; }
+  #pc .alv li { border-top:1px solid var(--line); } #pc .alv li:last-child { border-bottom:1px solid var(--line); }
+  #pc .alv a.alr { display:grid; grid-template-columns:40px 1fr auto; align-items:center; gap:12px; min-height:64px; padding:10px 4px 10px 0; color:var(--ink); text-decoration:none; border-radius:6px; }
+  #pc .alv a.alr:hover { background:#faf9f7; } #pc .alv a.alr:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+  #pc .alv .ic { width:40px; height:40px; border-radius:8px; display:grid; place-items:center; background:var(--soft); color:var(--ink); }
+  #pc .alv .key .ic { background:var(--accent); }
+  #pc .alv .tt { display:block; font-size:15px; font-weight:650; line-height:1.4; }
+  #pc .alv .ds { display:block; font-size:13px; color:var(--muted); line-height:1.45; margin-top:2px; }
+  #pc .alv .go { font-size:13px; white-space:nowrap; text-decoration:underline; text-decoration-color:var(--segline); text-underline-offset:3px; }
+  #pc .alv .note { margin:12px 0 0; font-size:12px; color:var(--muted); line-height:1.5; }
+  #hbar .alb { order:3; flex:none; width:44px; height:44px; border:none; background:none; border-radius:7px; display:grid; place-items:center; color:var(--ink); padding:0; cursor:pointer; }
+  #hbar .alb[aria-pressed="true"] { background:var(--accent); }
+  #hbar .alb:focus-visible { outline:2px solid var(--brand); outline-offset:1px; }
+  /* 手机第二层图标条多了相册图标：窄屏把日历、相册两个图标收到 36 px 宽，整条不溢出（375 宽时原来超 8 px） */
+  @media (max-width: 420px) { #hbar .evb, #hbar .alb { width:36px; } }
+  @media (max-width: 640px) { #hbar .legend { min-width:0; } }   /* 360 / 320 宽：6 个图层图标原本最少各 36 px，放开让它们一起变窄（图标本身 22 px，点击区仍连成一条） */
+  @media (max-width: 640px) { header .al-open { display:none; } #home .al-open { min-height:44px; font-size:14px; } }
+  ` }));
+  const CAM_IC = (s) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.6l1.6-2.2h5.6L16.4 7H19a1.5 1.5 0 0 1 1.5 1.5v9.5A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18Z"/><circle cx="12" cy="13" r="3.6"/></svg>`;
+  const STAR_IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8Z"/></svg>';
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  let alOn = false;
+  const alHtml = () => `<div class="alv"><div class="eyebrow">${esc(t("alEyebrow"))}</div><h2>${esc(t("alT"))}</h2><p class="lead">${esc(t("alLead"))}</p><ul>${ALBUMS.map((a) =>
+    `<li class="${a.k}"><a class="alr" href="${esc(a.url)}" target="_blank" rel="noopener"><span class="ic">${a.k === "key" ? STAR_IC : CAM_IC(22)}</span><span><span class="tt">${esc(t("alNames")[a.k])}</span><span class="ds">${esc(t("alDesc")[a.k])}</span></span><span class="go">${esc(t("alGo"))}</span></a></li>`).join("")}</ul><p class="note">${esc(t("alFoot"))}</p></div>`;
+  function alRender() { pc.innerHTML = alHtml(); alOn = true; sync(); }
+  function alOpen() {
+    if (typeof picking !== "undefined" && picking) setPicking(false);
+    select(null);
+    alRender();
+    panel.style.display = "block";
+    panel.scrollTop = 0; pc.scrollTop = 0; if (typeof sheetBody !== "undefined") sheetBody.scrollTop = 0;
+    pc.querySelector("a.alr")?.focus({ preventScroll: true });
+  }
+  const openH = Object.assign(document.createElement("button"), { type: "button", className: "tr-open al-open", onclick: alOpen });
+  const openM = Object.assign(document.createElement("button"), { type: "button", className: "tr-open al-open", onclick: alOpen });
+  document.getElementById("trSlot").appendChild(openH);   // 桌面：紧跟「活动日历 ›」
+  const secM = document.createElement("section"), h3M = document.createElement("h3"); secM.append(h3M, openM);
+  const evSec = [...document.querySelectorAll("#home .more > section")].find((s) => s.querySelector(".ev-open"));
+  if (evSec) evSec.after(secM); else document.querySelector("#home .more").prepend(secM);
+  const hb = Object.assign(document.createElement("button"), { type: "button", className: "alb", onclick: () => (alOn ? select(null) : alOpen()) });
+  hb.innerHTML = CAM_IC(22); hb.setAttribute("aria-pressed", "false");
+  document.getElementById("hbar").appendChild(hb);   // 手机第二层：日历图标右边
+  const label = () => { openH.textContent = openM.textContent = t("alOpen") + " ›"; h3M.textContent = t("alOpen"); hb.setAttribute("aria-label", t("alOpen")); hb.title = t("alOpen"); };
+  function sync() { hb.setAttribute("aria-pressed", String(alOn)); }
+  label();
+  new MutationObserver(() => { if (alOn && (panel.style.display !== "block" || !pc.querySelector(".alv"))) { alOn = false; sync(); } }).observe(pc, { childList: true });
+  new MutationObserver(() => { if (alOn && panel.style.display !== "block") { alOn = false; sync(); } }).observe(panel, { attributes: true, attributeFilter: ["style"] });
+  const lb = document.getElementById("langBtn");
+  let keep = false;
+  lb.addEventListener("click", () => { keep = alOn; }, true);
+  lb.addEventListener("click", () => { label(); if (keep) { alRender(); panel.style.display = "block"; } keep = false; });
+}
+
 </script>
 </body>
 </html>

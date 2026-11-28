@@ -4638,13 +4638,14 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
 // 接法同 transit.js：拼在 main.js 之后的同一作用域，用 pc / panel / select / lang / t，不改 main.js 原函数体
 {
   const EVD = D.events, EV = EVD.events;
+  const SITE = "https://mushenzhen.xyz/";   // 活动官网（pollux 2026-11-29：「点击活动日历的时候，下方那一横的几个菜单，隐藏掉展示活动的官网」）
   const SOLA = (id) => EV.find((e) => e.id === id)?.url || `https://sola.day/event/detail/${id}`;
   Object.assign(I18N.zh, {
     evOpen: "活动日历", evEyebrow: "muShenzhen 日程 · sola.day", evT: "活动日历", evAll: (n) => `共 ${n} 场`,
     evWeeks: ["开幕", "硬件周", "生物周", "AI 周"], evWd: "一二三四五六日", evN: (n) => `${n} 场`, evToday: "今天",
     evDay: (m, d, w) => `${m}/${d}（${w}）`, evCount: (n) => `${n} 场`, evNone: "这天没有活动",
     evSp: { A: "C2 · A 大舞台", B: "C2 · B 小剧场", C: "C2 · C 动手现场", HUB: "muShenzhen Hub（房间待定）", OUT: "户外广场", G2: "G2", OFF: "园区外", TBD: "地点待定" },
-    evFee: "额外付费", evLink: "sola 报名页 ↗",
+    evFee: "额外付费", evLink: "sola 报名页 ↗", evSite: "muShenzhen 活动官网", evSiteAria: "打开 muShenzhen 活动官网（新分页）",
     evFoot: (d) => `日程取自 sola.day（${d} 抓取），时间为深圳时间，以 sola 页面为准。A / B / C 是主办的场地名，地图按 C2 主会场标注，具体楼层以现场指引为准。`,
   });
   Object.assign(I18N.en, {
@@ -4652,7 +4653,7 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
     evWeeks: ["Opening", "Hardware", "Biotech", "AI"], evWd: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], evN: (n) => `${n}`, evToday: "Today",
     evDay: (m, d, w) => `${w} ${["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m]} ${d}`, evCount: (n) => `${n} event${n === 1 ? "" : "s"}`, evNone: "No events this day",
     evSp: { A: "C2 · A Big event space", B: "C2 · B Small event space", C: "C2 · C Workshop room", HUB: "muShenzhen Hub (room TBC)", OUT: "Outdoor plaza", G2: "G2", OFF: "Off-site", TBD: "Location TBC" },
-    evFee: "Extra fee", evLink: "sola page ↗",
+    evFee: "Extra fee", evLink: "sola page ↗", evSite: "muShenzhen official site", evSiteAria: "Open the muShenzhen official site (new tab)",
     evFoot: (d) => `Schedule from sola.day (fetched ${d}), Shenzhen time; the sola page is authoritative. A / B / C are the organiser's room names; the map assumes they are in Hall C2 — follow on-site signs for the exact floor.`,
   });
   document.head.append(Object.assign(document.createElement("style"), { textContent: `
@@ -4685,6 +4686,18 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
   #pc .evv .note { margin:14px 0 0; font-size:12px; color:var(--muted); line-height:1.5; }
   /* 日历视角：园区外的方位标（吃、WeWork、Wiki 推荐）和 Wiki 酒店标签先收起，免得压在 C2 外立面上 */
   body.evmode #labels .fdm, body.evmode #labels .ww, body.evmode #labels .wkm, body.evmode #labels .lb.wk { visibility:hidden !important; pointer-events:none !important; }
+  /* 日历视角：桌面 / 平板把底部工具条（视角、缩放）收起，换成活动官网链接；手机底部本来就是日历卡，官网链接放在卡片标题下 */
+  #evSite { display:none; }
+  #pc .evv .evsite-m { display:inline-flex; align-items:center; min-height:44px; margin:-6px 0 2px; font-size:14px; color:var(--ink); text-decoration:underline; text-decoration-color:var(--segline); text-underline-offset:3px; }
+  @media (min-width: 641px) {
+    body.evmode #bbar { display:none !important; }
+    body.evmode #evSite { display:flex; align-items:center; gap:8px; position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:3; min-height:48px; padding:0 18px; background:var(--surface); border:1px solid var(--line); border-radius:10px; color:var(--ink); font-size:15px; font-weight:650; text-decoration:none; white-space:nowrap; }
+    body.evmode #evSite small { font-size:13px; font-weight:400; color:var(--muted); }
+    body.evmode #evSite:hover { background:#faf9f7; } #evSite:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+    #pc .evv .evsite-m { display:none; }
+  }
+  @media (min-width: 900px) { body.evmode #evSite { bottom:36px; } }
+  #evConfetti { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; }   /* 不设 z-index、插在 #labels 后面：盖在地图和标签上，但在顶栏、卡片、手机底部面板下面（彩纸落到卡片后面） */
   #hbar .evb { order:3; flex:none; width:44px; height:44px; border:none; background:none; border-radius:7px; display:grid; place-items:center; color:var(--ink); padding:0; cursor:pointer; }
   #hbar .evb[aria-pressed="true"] { background:var(--accent); }
   #hbar .evb:focus-visible { outline:2px solid var(--brand); outline-offset:1px; }
@@ -4716,6 +4729,7 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
     if (!days.includes(evD)) evD = days.find((d) => byDay(d).length) || days[0];
     const list = byDay(evD), [m, d] = evD.split("-").map(Number);
     return `<div class="evv"><div class="eyebrow">${t("evEyebrow")}</div><h2>${t("evT")} <small class="k" style="font-size:13px;font-weight:400">${t("evAll", EV.length)}</small></h2>`
+      + `<a class="evsite-m" href="${SITE}" target="_blank" rel="noopener noreferrer">${t("evSite")} · mushenzhen.xyz ↗</a>`
       + `<div class="evtabs" role="tablist">${t("evWeeks").map((n, i) => `<button type="button" role="tab" data-evw="${i}" aria-selected="${i === evW}">${n}</button>`).join("")}</div>`
       + `<div class="evdays${days.length === 1 ? " one" : ""}" role="group">${days.map((x) => { const n = byDay(x).length; return `<button type="button" data-evd="${x}" class="${x === td ? "today" : ""}" aria-pressed="${x === evD}" ${n ? "" : "disabled"} aria-label="${t("evDay", +x.slice(0, 2), +x.slice(3), wd(x))}${x === td ? " · " + t("evToday") : ""} · ${t("evCount", n)}"><span class="w">${x === td ? t("evToday") : wd(x)}</span><span class="n">${+x.slice(3)}</span><span class="c">${n ? t("evN", n) : "—"}</span></button>`; }).join("")}</div>`
       + `<div class="evhd">${t("evDay", m, d, wd(evD))} · ${t("evCount", list.length)}</div>`
@@ -4735,6 +4749,7 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
     panel.scrollTop = 0; pc.scrollTop = 0; if (typeof sheetBody !== "undefined") sheetBody.scrollTop = 0;
     pc.querySelector(`[data-evd="${evD}"]`)?.focus({ preventScroll: true });
     focusC2();
+    if (isOpeningDay()) celebrate();   // 开幕日：撒彩纸 + 音效
   }
   // 打开日历时镜头给 C2 特写（pollux 2026-11-28：「由于只有 C2 办活动，界面变成 C2 建筑的特写」）
   // 特写时可以拖拽 / 手势转动视角，但 C2 始终是主画面（pollux：「也允许鼠标或者手势拖拽转动视角，但是始终以这个 C2 为主画面信息」）：
@@ -4841,6 +4856,56 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
     return r;
   };
   addEventListener("resize", () => { if (orbit) { cancelAnimationFrame(offAnim); requestAnimationFrame(() => setOff(offFor())); } else if (offNow[0] || offNow[1]) setOff([0, 0]); });
+  // 桌面底部的官网链接（日历开着时顶替视角 / 缩放工具条）
+  const siteA = Object.assign(document.createElement("a"), { id: "evSite", href: SITE, target: "_blank", rel: "noopener noreferrer" });
+  const siteLabel = () => { siteA.innerHTML = `${t("evSite")} <small>mushenzhen.xyz ↗</small>`; siteA.setAttribute("aria-label", t("evSiteAria")); };
+  siteLabel(); document.body.appendChild(siteA);
+
+  // ---------- 开幕日（11/29）撒彩纸 + 音效（pollux 2026-11-29：「在 11月29日的时候，单独给一个开幕的撒彩纸的那种特效……如果还能有几秒的音效就更好了」） ----------
+  // 彩纸自己写（不加依赖），粒子做法参考 canvas-confetti（MIT，catdad/canvas-confetti）：初速 + 重力 + 空气阻力 + 左右摆 + 翻面（宽度随角度缩放）
+  // 两侧底角各喷一次，再从可用画面上沿撒 2.5 s；颜色用地图自己的：lime、品牌棕、白、墨色、C2 屋檐红；系统开了「减少动态效果」就只放声音
+  // 音效 web/audio/confetti.mp3（3.2 s）：earshot 音效库 cut_hit/air + logo_sting/spark + shimmer/m4 叠成，-18 LUFS、峰值 -2 dBTP
+  // 测试：?evnow=2026-11-29T15:00 固定成开幕日
+  const OPENING = "11-29";
+  const confettiAu = new Audio("audio/confetti.mp3"); confettiAu.preload = "auto"; confettiAu.volume = 0.8;
+  const COLORS = ["#dfff2f", "#dfff2f", "#6d3425", "#ffffff", "#201f1c", "#c8452f", "#f4f2ee"];
+  let cv = null, cx = null, parts = [], raf = 0, rainUntil = 0, lastT = 0;
+  function spawn(x, y, ang, spread, speed, n) {
+    for (let i = 0; i < n; i++) {
+      const a = (ang + (Math.random() - 0.5) * spread) * Math.PI / 180, v = speed * (0.55 + Math.random() * 0.6);
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, w: 6 + Math.random() * 6, h: 9 + Math.random() * 8, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.35,
+        flip: Math.random() * 6.28, vf: 0.08 + Math.random() * 0.14, sway: Math.random() * 6.28, c: COLORS[(Math.random() * COLORS.length) | 0], round: Math.random() < 0.25, life: 1 });
+    }
+  }
+  function tick(now) {
+    const dt = Math.min(2, (now - lastT) / 16.7 || 1); lastT = now;
+    const W = innerWidth, H = innerHeight, R = safeRect();
+    if (now < rainUntil) for (let i = 0; i < 3; i++) parts.push({ x: R.left + Math.random() * (R.right - R.left), y: R.top - 10, vx: (Math.random() - 0.5) * 1.5, vy: 1 + Math.random() * 2, w: 6 + Math.random() * 6, h: 9 + Math.random() * 8, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.3, flip: Math.random() * 6.28, vf: 0.08 + Math.random() * 0.14, sway: Math.random() * 6.28, c: COLORS[(Math.random() * COLORS.length) | 0], round: Math.random() < 0.25, life: 1 });
+    cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); cx.clearRect(0, 0, W, H);
+    parts = parts.filter((p) => p.y < H + 30 && p.life > 0);
+    for (const p of parts) {
+      p.vx *= Math.pow(0.985, dt); p.vy = p.vy * Math.pow(0.985, dt) + 0.16 * dt; if (p.vy > 4.2) p.vy = 4.2;   // 重力 + 阻力，终端速度像纸片
+      p.sway += 0.06 * dt; p.x += (p.vx + Math.sin(p.sway) * 0.8) * dt; p.y += p.vy * dt;
+      p.rot += p.vr * dt; p.flip += p.vf * dt; if (now > rainUntil + 1500) p.life -= 0.012 * dt;
+      cx.save(); cx.globalAlpha = Math.max(0, Math.min(1, p.life)); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.scale(1, Math.cos(p.flip));
+      cx.fillStyle = p.c; if (p.c === "#ffffff") { cx.strokeStyle = "rgba(0,0,0,.18)"; cx.lineWidth = 0.6; }
+      if (p.round) { cx.beginPath(); cx.arc(0, 0, p.w / 2, 0, 6.28); cx.fill(); if (p.c === "#ffffff") cx.stroke(); }
+      else { cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); if (p.c === "#ffffff") cx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h); }
+      cx.restore();
+    }
+    if (parts.length || now < rainUntil) raf = requestAnimationFrame(tick); else { cv.remove(); cv = null; }
+  }
+  function celebrate() {
+    try { confettiAu.currentTime = 0; } catch {}
+    try { const pr = confettiAu.play(); if (pr && pr.catch) pr.catch(() => {}); } catch {}   // 在点击里直接 play，iOS / 微信才放得出声
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!cv) { cv = Object.assign(document.createElement("canvas"), { id: "evConfetti" }); cv.setAttribute("aria-hidden", "true"); document.getElementById("labels").after(cv); cx = cv.getContext("2d"); }
+    cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
+    const R = safeRect(), big = Math.min(R.right - R.left, R.bottom - R.top);
+    spawn(R.left + 10, R.bottom - 10, 62, 40, big / 38, 70); spawn(R.right - 10, R.bottom - 10, 118, 40, big / 38, 70);   // 两侧底角各一喷
+    rainUntil = performance.now() + 2500; cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(tick);
+  }
+  const isOpeningDay = () => nowSz().slice(5, 10) === OPENING;
   // 入口：桌面放在顶栏「从机场 / 车站 / 口岸怎么来」旁边；手机放第二层图标条最右 + 展开面板里一节
   const CAL_IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.2h2M11 17.2h2"/></svg>';
   const openH = Object.assign(document.createElement("button"), { type: "button", className: "tr-open ev-open", onclick: evOpen });
@@ -4852,7 +4917,7 @@ window.octMoto = { start: (mode = "mission", from = null) => { MS = from ? mkMis
   const hb = Object.assign(document.createElement("button"), { type: "button", className: "evb", onclick: () => (evOn ? select(null) : evOpen()) });
   hb.innerHTML = CAL_IC; hb.setAttribute("aria-pressed", "false");
   document.getElementById("hbar").appendChild(hb);
-  const label = () => { openH.textContent = openM.textContent = t("evOpen") + " ›"; h3M.textContent = t("evOpen"); hb.setAttribute("aria-label", t("evOpen")); hb.title = t("evOpen"); };
+  const label = () => { siteLabel(); openH.textContent = openM.textContent = t("evOpen") + " ›"; h3M.textContent = t("evOpen"); hb.setAttribute("aria-label", t("evOpen")); hb.title = t("evOpen"); };
   function sync() { hb.setAttribute("aria-pressed", String(evOn)); if (!evOn) requestAnimationFrame(() => { if (!evOn) exitOrbit(); }); }   // 等一帧：切语言时卡片会先被清空再重画，不算关闭
   label();
   if (MOBILE) setLevel(level);

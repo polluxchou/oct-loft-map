@@ -793,12 +793,27 @@ function buildC2Hall(THREE, b) {
   // 活动围挡海报（pollux 2026-11-29：照现场照，贴在南立面下段门板区、雨棚下，东端留出约 20 m 店铺卷帘）
   // 原图 2000×858 等比缩放、不拉伸；高 = 门板区减上下各 0.3 m
   if (typeof C2_BANNER_URI === "string") {
-    const bh = D.silver - 0.6, bw = bh * 1600 / 684, bx1 = HX1 - 20, bx0 = bx1 - bw;   // 东端留 20 m（店铺卷帘；也让开等距视角下 C3 的遮挡）
-    const tex = new THREE.Texture(); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const img = new Image(); img.onload = () => { tex.image = img; tex.needsUpdate = true; }; img.src = C2_BANNER_URI;
+    // pollux 2026-11-29「面积占大一倍」：海报加高到雨棚下（离地 0.15 m、离雨棚 0.3 m），原图等比、不拉伸
+    // 候选 A：只放大海报本身（约 ×1.4）；候选 B：再把深色底板 + 上下荧光绿边条往两侧延长，铺满东段约 35 m（pollux 红框），海报居中
+    const MODE = new URLSearchParams(location.search).get("c2ban") || "b";
+    const bh = D.canY - 0.45, pw = bh * 1600 / 684;
+    const ex0 = HX0 + 0.69 * HL, ex1 = HX1 - 2;            // B 的底板范围（局部 x，约 95–131 m）
+    const bw = MODE === "b" ? ex1 - ex0 : pw, bxc = MODE === "b" ? (ex0 + ex1) / 2 : HX1 - 20 - pw / 2;
+    const cnv = document.createElement("canvas"); cnv.height = 684; cnv.width = Math.round(684 * bw / bh);
+    const tex = new THREE.CanvasTexture(cnv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const img = new Image();
+    img.onload = () => {
+      const cx = cnv.getContext("2d"), W2 = cnv.width;
+      cx.fillStyle = "#212121"; cx.fillRect(0, 0, W2, 684);          // 原图底色 rgb(33,33,33)
+      cx.fillStyle = "#dfff2f"; cx.fillRect(0, 0, W2, 49); cx.fillRect(0, 642, W2, 42);   // 原图上下边条位置（像素量取）
+      cx.drawImage(img, Math.round((W2 - 1600) / 2), 0, 1600, 684);
+      tex.needsUpdate = true;
+    };
+    img.src = C2_BANNER_URI;
     const ban = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshBasicMaterial({ map: tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    ban.position.set((bx0 + bx1) / 2, 0.3 + bh / 2, W + 0.16); ban.name = "c2-banner"; ban.renderOrder = 10; g.add(ban);   // 排在选中高亮（透明代理）之后画，选中 C2 时海报不被 lime 罩色
+    ban.position.set(bxc, 0.15 + bh / 2, W + 0.16); ban.name = "c2-banner"; ban.renderOrder = 10; g.add(ban);   // 排在选中高亮之后画，不被 lime 罩色
   }
+
   // 玻璃格栅带：C2 的招牌特征（pollux 2026-11-29 现场照：深色玻璃 + 浅色方格窗棂）。用平铺贴图画方格，不用线：
   // 贴图有 mipmap，拉远时自动混成均匀的浅灰蓝，不会像细线那样在手机上挤成摩尔纹
   {
@@ -1603,6 +1618,30 @@ let farMode = false, lblBoxes = [];
 const leaderSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 leaderSvg.id = "leaders"; leaderSvg.setAttribute("aria-hidden", "true");
 document.getElementById("labels").prepend(leaderSvg);
+// 标签遮挡（pollux 2026-11-29「这个视角下部分文案穿模了」）：HTML 标签总画在 3D 上面，低视角时 C2 后面的公交站、路名、地铁出口会浮在屋顶上
+// 只管公交 / 路名 / 地铁三层；有编号的楼号标签照旧常驻。从相机向标签锚点打一条射线，先撞到园区楼体（含 C2、OCAT 代理；选中 C2 时半透明的 C1 不算）就隐藏
+// 每个标签 200 ms 才重算一次，射线只测园区内的楼
+const OCC_LAYERS = new Set(["bus", "major", "metro"]);
+const occRay = new THREE.Raycaster(), occDir = new THREE.Vector3(), occP = new THREE.Vector3(), occQ = new THREE.Vector3();
+let OCC_MESHES = null;
+function labelOccluded(L) {
+  const now = performance.now();
+  if (L._ot && now - L._ot < 200) return L._occ;
+  OCC_MESHES ||= pickables.filter((m) => m.userData.kind === "building" && m.userData.b?.inPark);
+  const ghost = typeof c1Ghost !== "undefined" && c1Ghost ? C1M : null;
+  const meshes = ghost ? OCC_MESHES.filter((m) => m !== ghost) : OCC_MESHES;
+  // 锚点 + 标签框四角（屏幕上的框按锚点深度反投影回世界）：任何一点被楼挡住就不画，免得半截压在屋顶上
+  const ndc = occP.copy(L.pos).project(camera), hw = (L._w || 0) / innerWidth, hh = (L._h || 0) / innerHeight;
+  const pts = [[0, 0], [-hw, -hh], [hw, -hh], [-hw, hh], [hw, hh]];
+  L._occ = pts.some(([dx, dy]) => {
+    const tgt = occQ.set(ndc.x + dx, ndc.y + dy, ndc.z).unproject(camera);
+    const d = camera.position.distanceTo(tgt);
+    occDir.copy(tgt).sub(camera.position).normalize();
+    occRay.set(camera.position, occDir); occRay.far = Math.max(0, d - 3);
+    return occRay.intersectObjects(meshes, false).length > 0;
+  });
+  L._ot = now; return L._occ;
+}
 function placeLabels() {
   const boxes = [], leads = [];
   const dist = camera.position.distanceTo(controls.target);
@@ -1615,9 +1654,11 @@ function placeLabels() {
     if (far && L.layer === "fixed" && L.b && L.b.name !== "C2" && sel?.userData.b !== L.b) { L.el.style.display = "none"; continue; }
     tmp.copy(L.pos).project(camera);
     if (tmp.z > 1) { L.el.style.display = "none"; continue; }
+    if (OCC_LAYERS.has(L.layer) && labelOccluded(L)) { L.el.style.display = "none"; continue; }   // 被园区楼体挡住的站名 / 路名 / 出口字母不画（不穿模）
     let x = (tmp.x + 1) / 2 * innerWidth, y = (1 - tmp.y) / 2 * innerHeight;
     L.el.style.display = "block"; L.el.style.left = x + "px"; L.el.style.top = y + "px";
     const w = L.el.offsetWidth, hgt = L.el.offsetHeight;
+    L._w = w; L._h = hgt;   // 给 labelOccluded 下一次用
     // C2 主会场标签常驻：锚点在画面内时，整块标签夹在视口内（离边 ≥ 8 px），不被屏幕边裁掉（c2-model 会话，2026-11-24）
     if (L.b?.name === "C2" && x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight) {
       const cx = Math.min(Math.max(x, w / 2 + 8), innerWidth - w / 2 - 8), cy = Math.min(Math.max(y, hgt / 2 + 8), innerHeight - hgt / 2 - 8);

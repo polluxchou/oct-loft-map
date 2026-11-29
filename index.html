@@ -798,7 +798,7 @@ function buildC2Hall(THREE, b) {
     const gt = new THREE.CanvasTexture(cnv); gt.colorSpace = THREE.SRGBColorSpace; gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.anisotropy = 8;
     const rows = 5, cell = (D.glassTop - D.silver) / rows;   // 约 1.4 m 见方
     gt.repeat.set(Math.round(HL / cell), rows);
-    box(HX0, HX1, D.silver, D.glassTop, W, W + 0.06, mat(0xffffff, { map: gt }), lineMat(0xb7c2c6));
+    box(HX0, HX1, D.silver, D.glassTop, W, W + 0.06, new THREE.MeshLambertMaterial({ color: 0xffffff, map: gt, side: THREE.DoubleSide, ...PO }), lineMat(0xb7c2c6));
   }
   box(HX0 - 0.2, HX1 + 0.2, D.glassTop, E + 0.1, W, W + 0.35, mat(C.red), lineMat(0x7d2a1f));
   const cx0 = HX0 + D.canX0 * HL, cx1 = HX1 + D.canOver;

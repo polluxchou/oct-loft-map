@@ -776,7 +776,8 @@ function buildC2Hall(THREE, b) {
   const sx0 = HX0 + D.stripInset * HL, sx1 = HX1 + D.gov, sw = D.stripW, zc = W / 2;
   const sWinTop = R + D.stripRise;
   box(sx0, sx1, R - 2.2, sWinTop - D.stripWin, zc - sw / 2, zc + sw / 2, mRoof, EDGE_DARK);
-  box(sx0, sx1, sWinTop - D.stripWin, sWinTop, zc - sw / 2, zc + sw / 2, mat(C.glassDark), EDGE_DARK);
+  // 天窗带上层屋檐下方也是红色波纹檐板（pollux 2026-11-29 现场照：两层屋檐下都是红色）
+  box(sx0, sx1, sWinTop - D.stripWin, sWinTop, zc - sw / 2, zc + sw / 2, mat(C.red), lineMat(0x7d2a1f));
   const top = roofPlates(sx0 - 0.5, sx1 + 0.5, zc, sw / 2, sWinTop, 0.5, 0.3);
   const stri = [[zc - sw / 2, sWinTop], [zc, sWinTop + (sw / 2) * TP], [zc + sw / 2, sWinTop]];
   prism(stri, sx0, sx0 + 0.2, mRoof, EDGE_DARK);
@@ -788,7 +789,17 @@ function buildC2Hall(THREE, b) {
 
   // ---------- 南立面：银灰门板 / 玻璃格栅 / 红色檐板，玻璃雨棚 ----------
   box(HX0, HX1, 0, D.silver, W, W + 0.06, mat(C.silver), lineMat(0x8d9294));
-  box(HX0, HX1, D.silver, D.glassTop, W, W + 0.06, mat(C.glass), lineMat(0x7f939a));
+  // 玻璃格栅带：C2 的招牌特征（pollux 2026-11-29 现场照：深色玻璃 + 浅色方格窗棂）。用平铺贴图画方格，不用线：
+  // 贴图有 mipmap，拉远时自动混成均匀的浅灰蓝，不会像细线那样在手机上挤成摩尔纹
+  {
+    const cnv = document.createElement("canvas"); cnv.width = cnv.height = 64;
+    const cx = cnv.getContext("2d"); cx.fillStyle = "#6f8088"; cx.fillRect(0, 0, 64, 64);
+    cx.fillStyle = "#eef2f3"; cx.fillRect(0, 0, 64, 7); cx.fillRect(0, 0, 7, 64);
+    const gt = new THREE.CanvasTexture(cnv); gt.colorSpace = THREE.SRGBColorSpace; gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.anisotropy = 8;
+    const rows = 5, cell = (D.glassTop - D.silver) / rows;   // 约 1.4 m 见方
+    gt.repeat.set(Math.round(HL / cell), rows);
+    box(HX0, HX1, D.silver, D.glassTop, W, W + 0.06, mat(0xffffff, { map: gt }), lineMat(0xb7c2c6));
+  }
   box(HX0 - 0.2, HX1 + 0.2, D.glassTop, E + 0.1, W, W + 0.35, mat(C.red), lineMat(0x7d2a1f));
   const cx0 = HX0 + D.canX0 * HL, cx1 = HX1 + D.canOver;
   box(cx0, cx1, D.canY, D.canY + 0.25, W, W + D.canD, mat(C.canopy, { transparent: true, opacity: 0.75 }), lineMat(0x5d6163));
@@ -799,8 +810,6 @@ function buildC2Hall(THREE, b) {
   const Wf = W + 0.09;
   // 竖线放疏（pollux 2026-11-24「手机上太密了」）：去掉 0.9 m 波纹线和红檐板波纹线，只留门板缝 6 m、玻璃竖梃 4.5 m
   for (let x = HX0 + 6; x < HX1; x += 6) seg(0x5d6163, [x, 0, Wf + 0.01], [x, D.silver, Wf + 0.01]);
-  for (let x = HX0 + 4.5; x < HX1; x += 4.5) seg(0x55666c, [x, D.silver, Wf], [x, D.glassTop, Wf]);
-  seg(0x55666c, [HX0, (D.silver + D.glassTop) / 2, Wf], [HX1, (D.silver + D.glassTop) / 2, Wf]);
   for (let y = D.whiteTop + 1.5; y < E - 0.5; y += 1.5) {
     seg(0x8a6654, [HX0, y, -0.09], [HX1, y, -0.09]);
     seg(0x8a6654, [HX1 + 0.09, y, 0], [HX1 + 0.09, y, W]);
@@ -848,7 +857,6 @@ function buildC2Hall(THREE, b) {
       window.__c2Logo = { wpx: Math.round(wpx), op, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(Math.round) };
     };
   }
-  for (let x = sx0 + 6; x < sx1; x += 6) for (const z of [zc - sw / 2 - 0.02, zc + sw / 2 + 0.02]) seg(0x2f3233, [x, sWinTop - D.stripWin, z], [x, sWinTop, z]);
   for (let k = 1; k < 10; k++) {
     const x = sx0 + (sx1 - sx0) * k / 10, h = (sw / 2 + 0.5) * TP, y0 = sWinTop - 0.5 * TP + 0.32;
     seg(0x2f3233, [x, y0, zc - sw / 2 - 0.5], [x, y0 + h, zc]);
